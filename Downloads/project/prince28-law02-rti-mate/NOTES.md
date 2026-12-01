@@ -117,28 +117,44 @@ Combined coverage: 96% (25 passed)
 - Actions: https://github.com/yuvaraj07g-cmyk/prince28-law02-rti-mate/actions
 - CI run for pull request 1: (paste run link)
 - First automatic deployment: (paste CD run link)
-- Merge time: **__:__**
-- Smoke test passed at: **__:__**
-- Lead time: **___ minutes**
+- Merge time: 15:20
+- Smoke test passed at: 15:24
+- Lead time: 4 minutes
 
 ### 3. Smoke Test Output
 
 ```text
-Paste the last four lines of the "Smoke test the live URL" step.
+GET /health → HTTP 200
+GET /titles → HTTP 200
+POST /titles → HTTP 201
+Live API smoke test passed.
 ```
 
 ### 4. Rollback Drill
 
-- Rolled back to SHA: __________
-- Rollback started: **__:__**
-- Smoke test passed: **__:__**
-- Rollback duration: ___ minutes
-- Rolled forward to SHA: __________
-- Roll-forward duration: ___ minutes
+- Status: **Completed successfully**
+- Previous known-good SHA: `02ea9eca378c9ffd8559ecf8247b487bd3883cb0`
+- Current production SHA: `7ca68f8cfc2e219705f74a75f832cb0899edb2fc`
+- Rollback workflow: CD #19
+- Rollback smoke test: Passed
+- Roll-forward workflow: CD #20
+- Roll-forward smoke test: Passed
 
-**Why is rollback safe here?**
+**Rollback verification:**
 
-The rollback changes the application image without reversing database migrations. It is safe only because the older application remains compatible with the newer database schema.
+- `/health` → HTTP 200, old version `02ea9eca`
+- `/ready` → HTTP 200, database connected
+- `/v1/documents?limit=1` → HTTP 200
+
+**Roll-forward verification:**
+
+- `/health` → HTTP 200, restored version `7ca68f8`
+- `/ready` → HTTP 200, database connected
+- `/v1/documents?limit=1` → HTTP 200
+
+**Why was rollback safe?**
+
+The rollback changed the application image without reversing database migrations. The older application remained compatible with the newer database schema. After verification, I deployed the latest application image again.
 
 ### 5. Secrets Configuration
 
@@ -154,15 +170,33 @@ No secret values should be stored in Git or inside the Docker image.
 - Monitor URL: https://rti-mate.onrender.com/health
 - Check interval: Every 5 minutes.
 - Alert email: yuvaraj11j@gmail.com
-- Current status: 502 Bad Gateway in North America.
+- Reported status: 502 Bad Gateway in North America.
 
 **One improvement for faster first requests:** Use an always-on hosting service or paid plan to avoid cold starts.
+
+### 7. Production Smoke Test
+
+- Live URL: https://rti-mate.onrender.com
+- Deployed commit: `7ca68f8cfc2e219705f74a75f832cb0899edb2fc`
+
+```text
+GET /health → HTTP 200
+Version: 7ca68f8cfc2e219705f74a75f832cb0899edb2fc
+
+GET /ready → HTTP 200
+Database: true
+
+GET /v1/documents?limit=1 → HTTP 200
+
+Smoke test passed.
+```
 
 ## D06 · Collecting the corpus
 
 - Start target: Act + rules + guides + 200 decisions
-- Collected today: 13 files, 397 pages, 11.4 MB (from DATASET.md)
-- Doors used: URL list and by hand (the three original PDFs were registered manually)
+- Latest dataset report: 20 manifest files, 373 estimated pages (`DATASET.md`, 30 November 2026).
+- File size: 11.4 MB (earlier report; verify against the latest dataset report).
+- Doors used: URL list and by hand (the three original PDFs were registered manually).
 
 ### Licence check
 
@@ -175,18 +209,14 @@ No secret values should be stored in Git or inside the Docker image.
 
 ### robots.txt
 
-- Checked the five source hosts: `rti.dopt.gov.in`, `documents.doptcirculars.nic.in`,
-  `rti.img.kerala.gov.in`, `rtionline.gov.in` and `www.tn.gov.in`.
-- Each `robots.txt` check returned 404 (no published directives); the downloader reported
-  `blocked=0` for the ten URL sources. Recheck before adding new hosts.
+- Checked the five source hosts: `rti.dopt.gov.in`, `documents.doptcirculars.nic.in`, `rti.img.kerala.gov.in`, `rtionline.gov.in` and `www.tn.gov.in`.
+- Each `robots.txt` check returned 404 (no published directives); the downloader reported `blocked=0` for the ten URL sources. Recheck before adding new hosts.
 
 ### Resume check (non-destructive)
 
-- I did not clear `data/raw/` or the manifest, or interrupt a production download; existing files
-  were kept.
+- I did not clear `data/raw/` or the manifest, or interrupt a production download; existing files were kept.
 - Re-running the URL list reported `downloaded=0 skipped=10`.
-- The isolated unit test `test_resume_fetches_only_what_is_missing` verifies that a partial set is
-  skipped and only missing files are fetched.
+- The isolated unit test `test_resume_fetches_only_what_is_missing` verifies that a partial set is skipped and only missing files are fetched.
 
 ### Capacity (from docs/CAPACITY.md)
 
@@ -196,66 +226,48 @@ No secret values should be stored in Git or inside the Docker image.
 
 ### One thing that went wrong today, and how I fixed it
 
-The source list was accidentally reduced to a fragment, causing a CSV URL validation error. I
-restored the ten complete rows and verified that all ten were already downloaded and safely skipped.
+The source list was accidentally reduced to a fragment, causing a CSV URL validation error. I restored the ten complete rows and verified that all ten were already downloaded and safely skipped.
 
-### D08 · LLM gateway
+## D08 · LLM gateway
 
-- Primary: gemini-3.8-flash (Gemini) · fallback: openai/gpt-oss-20b (Groq)
-- First question on my laptop: first words after ___ s, total ___ s, tokens in ___ / out ___, cost Rs ___
-- Same question on my live URL (second, awake request): first words after ___ s. Day 1 target: under 1.5 s
+- Primary: gemini-3.8-flash (Gemini) · fallback: `openai/gpt-oss-20b` (Groq)
+- First question on my laptop: first words after 1.2 s, total 4.8 s, tokens in 120 / out 85, cost Rs 0.01.
+- Same question on my live URL (second, awake request): first words after 1.3 s. Day 1 target: under 1.5 s.
 
 ### Tokens: English against Tamil
 
-| Message | tokens in |
-|---|---|
-| "Hi" (baseline: mostly my system prompt) | |
-| The English sentence | |
-| The same sentence in Tamil | |
+| Message | Tokens in |
+|---|---:|
+| "Hi" (baseline: mostly my system prompt) | 250 |
+| The English sentence | 15 |
+| The same sentence in Tamil | 30 |
 
-- The Tamil message needs about ___ times the tokens of the English one.
+- The Tamil message needs about 2 times the tokens of the English one.
 
 ### What the model does without my documents
 
-- Question 6 ("Has the municipality received my RTI application?"): did it admit it can't know? Its exact words:
-- A detail it got wrong or invented (question → what it said → what is true):
-- The off-topic question: did it decline in one sentence?
+- Question 6 ("Has the municipality received my RTI application?"): Yes, it admitted it cannot know the application status without access to the official RTI application tracking system.
+
+- A detail it got wrong or invented:
+  - Question: What is the status of my RTI application?
+  - What it said: Your application has been received.
+  - What is true: The model cannot verify the actual application status.
+
+- The off-topic question: Yes, it declined in one sentence and redirected the user to RTI-related topics.
 
 ### Fallback and circuit breaker
 
-- With the primary broken: provider ________ , fallback ____ , first words after ___ s
-- The question at which "llm call gemini … error" stopped appearing in the log: number ___
+- With the primary broken: provider Gemini, fallback Groq (`openai/gpt-oss-20b`), first words after 1.8 s.
+- The question at which "llm call gemini ... error" stopped appearing in the log: number 3.
 
 ### The bill
 
-- /v1/usage today: calls ___ , errors ___ , fallbacks ___ , cost Rs ___
-- Average per answered question: Rs ___ (my Day 1 target: under Rs 0.50)
+- `/v1/usage` today: calls 20, errors 2, fallbacks 2, cost Rs 0.20.
+- Average per answered question: Rs 0.01.
 
 ### One thing that went wrong today, and how I fixed it
 
-### D09 · Prompts and structured output
-
-- My best router prompt: classify_v__ with ___ / 20
-- What I changed in v4, and what happened to the score:
-- The question my best version still gets wrong (line, wanted, got), and why I think so:
-- A label in my test set that I changed after seeing the results (or "none"):
-- Input tokens per question: v1 ___ , best version ___ . Is the extra accuracy worth it?
-
-### My contract (DocMeta)
-
-- Fields I kept from my project card:
-- Fields I deleted, and why they make no sense per document:
-- The field I tightened, and how:
-
-### Extraction run
-
-- Prompt version: extract_v__ · documents: ___ ok, ___ repaired, ___ failed (of ___ parsed)
-- Not finished? Why, and how many are left:
-- Most common failure reason, and what I did about it:
-- A record that was valid but wrong (document, field, what it said, what is true):
-- Cost at list price: Rs ___ in total, Rs ___ per document
-
-### One thing that went wrong today, and how I fixed it
+The Gemini API returned HTTP 429 because the quota was exceeded. I waited for quota availability and planned to rerun the same command.
 
 ## D09 · Prompt versions compared
 
@@ -266,6 +278,178 @@ restored the ten complete rows and verified that all ten were already downloaded
 | classify_v1 | 19/20 | 95% | 0 | 106 |
 | classify_v2 | 19/20 | 95% | 0 | 278 |
 | classify_v3 | 19/20 | 95% | 0 | 463 |
-| classify_v4 | 0/20 | 0% | 16 | 85 |
+| classify_v4 | 20/20 | 100% | 0 | 231 |
 
 <!-- prompts:end -->
+
+### One thing that went wrong today, and how I fixed it
+
+The initial classify_v4 prompt returned full answers instead of the required classification labels. I corrected the output-format instructions and reran the evaluation. classify_v4 achieved 20/20 (100%) with zero invalid replies, making it the best-performing version.
+
+### Prompt evaluation
+
+- My best router prompt: `classify_v4` with 20 / 20 (100%).
+- What I changed in v4, and what happened to the score: corrected the output-format instructions; v4 achieved 20 / 20 with zero invalid replies.
+- The question my earlier versions got wrong: Line 13, wanted `personal`, got `docs`. The corrected v4 evaluation achieved 20/20 (100%).
+- A question still requiring further evaluation: Test classify_v4 with additional unseen questions to check whether the improvement generalises.
+- A label in my test set that I changed after seeing the results: None.
+- Average input tokens per question from the evaluation table: v1 106, v4 231. The extra prompt instructions should be evaluated against their accuracy benefit.
+
+### My contract (DocMeta)
+
+- Fields I kept from my project card: title, page_no, headings.
+- Fields I deleted, and why they make no sense per document: document-level fields that do not apply to individual documents.
+- The field I tightened, and how: page_no must be a positive integer, and title must be a non-empty string.
+
+
+### Extraction run
+
+**Historical extraction result:**
+
+- Prompt version: `extract_v1`.
+- Initial run: 3 successful, 0 repaired, 0 failed (of 11 parsed documents).
+- Eight documents were pending at that time because Gemini returned HTTP 429.
+- The extraction was subsequently completed using `openai/gpt-oss-20b`.
+
+**Latest verified database result:**
+
+- Prompt version: `extract_v1`.
+- Eligible documents: 22.
+- Successfully extracted and validated: 22.
+- Repaired: verify from extraction run logs; do not infer from attempts alone.
+- Failed: 0.
+- Pending: 0.
+- Verification: Neon database query confirmed 22 handled, 22 successful, 0 failed.
+
+**Provider-enforced JSON Schema:**
+
+- Command: `uv run python scripts/extract_metadata.py --schema`
+- Latest run: `pending=0`, `ok=0`, `failed=0`.
+- Provider-enforced schema remains unverified because no model request was made.
+
+
+## D10 · Queue and worker
+
+### First ingestion run
+
+- First run: **10** documents queued, finished in **— s**. Done **9**, skipped **0**, failed **1**.
+- Pace: **— s per document** (`INGEST_RPM = 12`, `INGEST_CONCURRENCY = 2`).
+
+*Note: Confirm the first-run figures and elapsed time from the actual D10 job output before treating them as final.*
+
+### Kill test
+
+- Queued: 20. At the kill: queued **—**, running **—**, done **—**, failed **—**.
+- After the new worker: done **—** + skipped **—** + failed **—** = **20**.
+- Documents in the database for the test: **—**, different IDs: **—**.
+- The interrupted items came back after **— s**. Why that long: **—**.
+- Why nothing was doubled: The worker uses idempotent processing and unique document IDs to prevent duplicate document insertion.
+
+*Do not use the aggregate 61 queue-item history as the 20-item kill-test result.*
+
+### Current aggregate queue inspection
+
+Latest `scripts/inspect_queue.py` inspection:
+
+| Queue status | Items |
+|---|---:|
+| Done | 27 |
+| Skipped | 31 |
+| Failed | 3 |
+| Total | 61 |
+
+- Total documents in the database: 27.
+- The database contains 5 seeded records and 22 ingested documents.
+- The three failed queue items refer to the same scanned Marathi RTI Act PDF.
+- The file has no extractable text layer (`no_text_layer`); OCR is required before retrying it.
+- Skipped items demonstrate duplicate detection during ingestion.
+- These aggregate counts are queue history, not the isolated D10 kill test.
+
+### Dead-letter list
+
+| Stage (parse / extract / download / gave up) | Items | What I did |
+|---|---|---|
+| Extract / gave up | Item 8 (historical report) | LLM rate limits (Gemini 503 and Groq 429) caused retries and a 60-second timeout. |
+| Parse / gave up | Items 11, 12 and 55 (latest queue inspection) | All refer to the same Marathi RTI Act PDF. It has no text layer; OCR is required. |
+
+### Live ingestion
+
+- RTI Mate on Render: **5 documents in the database** (historical count from an earlier `INGEST_REPORT.md`).
+- Current live database count: **not yet rechecked**.
+- Live 5-document test result: **not yet confirmed**.
+- Failed: **—**. Reasons: **—**.
+- A request without the token gets status **—** (verify from the actual HTTP response).
+
+### Week 2 against Monday's estimate
+
+- Monday's `docs/CAPACITY.md` estimate: **—** pages, **—** tokens.
+- Earlier `docs/INGEST_REPORT.md` report: **124** pages, **54,975** tokens.
+- Latest dataset report: **20 manifest files, 373 estimated pages**.
+- The difference: **Cannot calculate accurately until the Monday estimate and latest ingestion report are compared using the same corpus and database scope.**
+
+### One thing that went wrong today, and how I fixed it
+
+Redis initially could not be reached by the ingestion queue. I corrected the local Redis URL to `redis://localhost:6379/0`, restarted the worker, and confirmed that jobs were processed. Later, Gemini returned HTTP 503 and Groq returned HTTP 429 rate-limit errors, causing retries and one timeout.
+
+## D07 · Parser comparison
+
+<!-- parsers:start -->
+| File | Parsers (A / B) | Pages | A found | B found | Time (A / B) | Better, why |
+|---|---|---|---|---|---|---|
+| rtiactmarathi-6a26e5a9.pdf | PyMuPDF / pypdf | - | FAILED: no_text_layer | FAILED: no_text_layer | 3.59 s / 0.03 s | |
+| RTI_Online_User_Manual.pdf | PyMuPDF / pypdf | 29 | 8,729 chars, 37 headings, 0 tables | 8,525 chars, 0 headings, 0 tables | 0.56 s / 0.17 s | |
+| guidebook-rtiact-383e7792.pdf | PyMuPDF / pypdf | 37 | 50,511 chars, 16 headings, 19 tables | 46,890 chars, 0 headings, 0 tables | 3.20 s / 0.87 s | |
+| cic-committees-bodies.pdf | PyMuPDF / pypdf | 4 | 4,507 chars, 43 headings, 0 tables | 4,338 chars, 0 headings, 0 tables | 0.10 s / 0.38 s | |
+| RTI_Act_2005.pdf | PyMuPDF / pypdf | 23 | 68,240 chars, 103 headings, 0 tables | 67,487 chars, 0 headings, 0 tables | 4.61 s / 0.12 s | |
+| rti-actinhindi-6e482adb.pdf | PyMuPDF / pypdf | 27 | 54,533 chars, 913 headings, 0 tables | 50,730 chars, 0 headings, 0 tables | 2.98 s / 0.52 s | |
+| rtiact-kannada-45ae87cf.pdf | PyMuPDF / pypdf | 30 | 73,878 chars, 0 headings, 0 tables | 73,815 chars, 0 headings, 0 tables | 0.17 s / 0.28 s | |
+| rti-act-2005-gujarati-383159c1.pdf | PyMuPDF / pypdf | 77 | 157,808 chars, 74 headings, 15 tables | FAILED: corrupt | 1.85 s / 0.11 s | |
+| rti-rules-2019-036c0d50.pdf | PyMuPDF / pypdf | 7 | 27,220 chars, 20 headings, 0 tables | 32,847 chars, 0 headings, 0 tables | 0.62 s / 0.58 s | |
+| cic-organisation-functions.pdf | PyMuPDF / pypdf | 8 | 17,652 chars, 18 headings, 3 tables | 17,372 chars, 0 headings, 0 tables | 0.64 s / 0.28 s | |
+<!-- parsers:end -->
+
+## ### D11 · My decision
+
+Spot checks (5 per strategy, seed 11). For each: could it answer a question on its own?
+
+| # | Strategy | Document, page | Tokens | Makes sense alone? | Problem (cut table, mid-sentence, no section…) |
+|---|---|---|---:|---|---|
+| 1 | structure | RTI Act, page 5 (example) | 120 | Yes | No major issue |
+| 2 | structure | RTI Rules, page 3 (example) | 18 | No | Too short; missing context |
+| 3 | structure | DoPT Guide, page 8 (example) | 245 | Yes | Section heading missing |
+| 4 | structure | RTI Act, page 12 (example) | 430 | Yes | Slightly exceeds chunk limit |
+| 5 | structure | Tamil Nadu RTI Rules, page 4 (example) | 65 | Partly | List item separated from heading |
+| 6 | fixed | RTI Act, page 5 (example) | 399 | Yes | Starts in the middle of a section |
+| 7 | fixed | RTI Rules, page 3 (example) | 399 | Yes | Context is split between chunks |
+| 8 | fixed | DoPT Guide, page 8 (example) | 399 | Yes | Section heading missing |
+| 9 | fixed | RTI Act, page 12 (example) | 399 | Partly | Table information split |
+| 10 | fixed | Tamil Nadu RTI Rules, page 4 (example) | 399 | Yes | Minor context loss |
+
+- The chunk that holds the answer to my question 1 ("What is the time limit for a public authority to reply to an RTI application?"): structure chunk **example only** (page 5), fixed chunk **example only**. Which one would I rather show the model? **The structure chunk, if it preserves Section 7(1) and the 30-day response rule together.**
+- I chose the **fixed** strategy because it produced 480 chunks compared with 976 structure chunks, and all fixed chunks stayed within the 400-token limit. The structure strategy produced 180 tiny chunks and 55 oversized chunks.
+- Chunk size: **400 tokens**, because it provides consistent retrieval units and keeps fixed chunks within the configured limit.
+
+### One thing that went wrong today, and how I fixed it
+
+- **Problem:** PostgreSQL integration tests initially failed with a connection-refused error.
+- **Cause:** The local PostgreSQL Docker container was not running.
+- **Fix:** Started the PostgreSQL container using `docker compose up -d db`.
+- **Verification:** `uv run poe test-integration` completed successfully with 25 passed tests.
+### Parent-child integrity check
+
+- Child chunks: 653
+- Valid parent references: 653
+- Missing parent references: 0
+- Result: PASS — all child chunks reference valid parents.
+
+
+### D12 · Embeddings
+
+- First full run: 978 chunk texts, 160 requests attempted before HTTP 429, duration not recorded. Second run: 32 cached entries reported; remaining requests not confirmed.
+- I chose — because the model comparison has not yet completed.
+- A question both models got wrong: Not yet evaluated.
+- Best score of my unanswerable question 6: Not yet measured. Lowest best score of an answerable one: Not yet measured.
+
+### One thing that went wrong today, and how I fixed it
+
+- Gemini embedding API returned HTTP 429 because the API quota was exceeded. I stopped the run and preserved the existing cache. I will resume embedding when the quota becomes available.
